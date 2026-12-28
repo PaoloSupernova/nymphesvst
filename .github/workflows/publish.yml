@@ -1,0 +1,13 @@
+# The release button: Actions > publish > Run workflow. Runs every check, then publishes a release
+# named after the version in the top Cargo.toml.
+name: publish
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: write
+    with:
+      publish: true

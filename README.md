@@ -106,7 +106,8 @@ installs the result on a clean Windows machine.
 
 1. Raise `version` in the `Cargo.toml` of each synth you changed, or of `apps/launcher`. The launcher
    offers an update only when that number goes up. A change in `shared/` affects all the synths.
-2. Push to `main`, then push a new tag, such as `v0.4.1`. The release appears when the checks pass.
+2. Raise the version in the top `Cargo.toml`, which names the release, and push to `main`.
+3. On GitHub, open Actions, choose publish, then Run workflow. The release appears if the checks pass.
 
 ## Add an instrument
 

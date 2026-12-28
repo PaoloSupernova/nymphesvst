@@ -2,9 +2,10 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      publish: { type: boolean, default: false }
 
 permissions:
   contents: read
@@ -63,7 +64,8 @@ jobs:
       - run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/launcher/Cargo.toml | head -1)
           (cd packaging && makensis -V2 -DEXE="$PWD/../builds/supernova-synths.exe" -DVERSION="$version" -DOUT="$PWD/../builds/Supernova-Synths-Setup.exe" setup.nsi)
-          python3 packaging/release.py "$GITHUB_REF_NAME" builds release
+          tag=v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          python3 packaging/release.py "$tag" builds release
       - uses: actions/upload-artifact@v4
         with: { name: release, path: release }
 
@@ -82,7 +84,7 @@ jobs:
         with: { name: windows-shots, path: shots, if-no-files-found: ignore }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: inputs.publish
     needs: [test, package, check]
     runs-on: ubuntu-latest
     permissions:
@@ -91,6 +93,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: release, path: release }
-      - run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Supernova Synths $GITHUB_REF_NAME" --notes-file packaging/release-notes.md
+      - run: |
+          tag=$(python3 -c 'import json; print(json.load(open("release/catalog.json"))["tag"])')
+          gh release create "$tag" release/* --target "$GITHUB_SHA" --title "Supernova Synths $tag" --notes-file packaging/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
