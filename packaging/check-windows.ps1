@@ -13,9 +13,7 @@ function Run($file, $arguments) { (Start-Process $file $arguments -Wait -PassThr
 Expect ((Run "$release/Supernova-Synths-Setup.exe" '/S') -eq 0) 'setup runs'
 Expect (Test-Path $exe) 'launcher is in Program Files'
 Start-Sleep 5
-$opened = Get-Process 'Supernova Synths' -ErrorAction SilentlyContinue
-Write-Host "launcher reopened after setup: $([bool]$opened)"
-$opened | Stop-Process -Force
+Get-Process 'Supernova Synths' -ErrorAction SilentlyContinue | Stop-Process -Force
 
 $parts = @('--apply')
 foreach ($s in $catalog.synths) { $parts += "install $($s.name) $($s.windows.sha256) `"$release\$($s.windows.file)`"" }
@@ -42,8 +40,10 @@ $mesa = (Invoke-RestMethod 'https://api.github.com/repos/pal1000/mesa-dist-win/r
 Invoke-WebRequest $mesa.browser_download_url -OutFile mesa.7z
 7z x mesa.7z -omesa -y | Out-Null
 Copy-Item mesa/x64/*.dll (Split-Path $exe)
-Start-Process $exe
+# Setup reopens the launcher, as it does after an update
+Expect ((Run "$release/Supernova-Synths-Setup.exe" '/S') -eq 0) 'setup runs over an older copy'
 Start-Sleep 15
+Expect (Get-Process 'Supernova Synths' -ErrorAction SilentlyContinue) 'launcher reopens after setup'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $shot = New-Object System.Drawing.Bitmap $b.Width, $b.Height

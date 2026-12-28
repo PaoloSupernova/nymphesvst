@@ -18,7 +18,7 @@ jobs:
           mkdir shots
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           foreach ($n in 'duskmoth', 'gulper', 'mirepool', 'lugworm', 'pipistrelle') {
-            $p = Start-Process "target/release/$n-standalone.exe" '--backend dummy' -PassThru -RedirectStandardError "shots/$n.txt"
+            $p = Start-Process "target/release/$n-standalone.exe" '--backend dummy' -PassThru -NoNewWindow -RedirectStandardError "shots/$n.txt"
             Start-Sleep 8
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
             $shot = New-Object System.Drawing.Bitmap $b.Width, $b.Height

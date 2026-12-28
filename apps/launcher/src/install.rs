@@ -275,6 +275,15 @@ pub mod windows {
         }
     }
 
+    pub fn alert(text: &str) {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
+        let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain([0]).collect() };
+        // SAFETY: both strings end in NUL and outlive the call
+        unsafe {
+            MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("Supernova Synths").as_ptr(), MB_ICONERROR);
+        }
+    }
+
     /// Runs a program as administrator, with Windows' own prompt. `wait` returns its exit code.
     pub fn run_as_admin(program: &Path, args: &str, wait: bool) -> Result<u32, String> {
         let wide = |s: &OsStr| -> Vec<u16> { s.encode_wide().chain([0]).collect() };

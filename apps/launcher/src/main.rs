@@ -14,7 +14,7 @@ const DIM: Color32 = Color32::from_rgb(158, 163, 178);
 const STAR: Color32 = Color32::from_rgb(255, 180, 84);
 const ALERT: Color32 = Color32::from_rgb(255, 138, 122);
 
-fn main() -> eframe::Result {
+fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "--apply") {
         std::process::exit(apply_args(&Places::system().vst3, &args[1..]));
@@ -24,7 +24,13 @@ fn main() -> eframe::Result {
         viewport: ViewportBuilder::default().with_inner_size([1060.0, 790.0]).with_min_inner_size([420.0, 420.0]).with_icon(icon),
         ..Default::default()
     };
-    eframe::run_native("Supernova Synths", options, Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx)))))
+    if let Err(e) = eframe::run_native("Supernova Synths", options, Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx))))) {
+        let text = format!("Supernova Synths couldn't open its window. Updating your graphics driver may help.\n\n{e}");
+        #[cfg(windows)]
+        launcher::install::windows::alert(&text);
+        eprintln!("{text}");
+        std::process::exit(1);
+    }
 }
 
 struct App {
