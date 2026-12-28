@@ -17,6 +17,7 @@ pub const THEME: Theme = Theme {
     accent: CORAL,
     on_accent: Color32::from_rgb(244, 246, 240),
     cap: Color32::from_rgb(47, 66, 76),
+    pointer: Color32::from_rgb(244, 246, 240),
     keys: (Color32::from_rgb(244, 246, 240), INK),
 };
 

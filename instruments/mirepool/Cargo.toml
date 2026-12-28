@@ -1,0 +1,20 @@
+[package]
+name = "mirepool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Duophonic drone and ambient synth with twin filters, a patch bay and reverb"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "mirepool-standalone"
+path = "src/standalone.rs"
+required-features = ["standalone"]
+
+[features]
+standalone = ["shared/standalone"]
+
+[dependencies]
+shared = { path = "../../shared" }

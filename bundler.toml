@@ -3,3 +3,6 @@ name = "Duskmoth"
 
 [gulper]
 name = "Gulper"
+
+[mirepool]
+name = "Mirepool"

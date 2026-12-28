@@ -240,6 +240,10 @@ impl Line {
     pub fn new(n: usize) -> Self {
         Self { b: vec![0.0; n], ..Default::default() }
     }
+    pub fn clear(&mut self) {
+        self.b.fill(0.0);
+        (self.lp, self.hp) = (0.0, 0.0);
+    }
     #[inline]
     pub fn put(&mut self, x: f32) {
         self.b[self.w] = x;
@@ -416,5 +420,27 @@ impl Echo {
             l.b.fill(0.0);
             (l.lp, l.hp) = (0.0, 0.0);
         }
+    }
+}
+
+/// Two-pole state-variable filter. Its band state saturates, so high resonance stays bounded.
+#[derive(Clone, Default)]
+pub struct Svf {
+    s1: f32,
+    s2: f32,
+}
+impl Svf {
+    pub fn gain(fc: f32, sr: f32) -> f32 {
+        (PI * fc / sr).tan()
+    }
+    /// `k` is damping: 2 is gentle, 0 rings forever. Returns (low, band, high).
+    #[inline]
+    pub fn tick(&mut self, x: f32, g: f32, k: f32) -> (f32, f32, f32) {
+        let hi = (x - (g + k) * self.s1 - self.s2) / (1.0 + g * (g + k));
+        let band = g * hi + self.s1;
+        let low = g * band + self.s2;
+        self.s1 = 2.0 * sat(0.5 * (g * hi + band));
+        self.s2 = (g * band + low).clamp(-8.0, 8.0);
+        (low, band, hi)
     }
 }

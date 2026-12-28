@@ -1,18 +1,6 @@
 //! Every control on the panel. Ids are permanent, see `shared::bank`.
-use shared::bank::{Def, Kind, Kind::*};
+use shared::bank::{Kind, Kind::*};
 use shared::dsp::Reverb;
-
-macro_rules! table {
-    ($($k:ident $id:literal $name:literal $label:literal $kind:expr, $def:expr;)*) => {
-        #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
-        #[repr(usize)]
-        enum Index { $($k),*, COUNT }
-        $(pub const $k: usize = Index::$k as usize;)*
-        pub const COUNT: usize = Index::COUNT as usize;
-        pub static PARAMS: [Def; COUNT] =
-            [$(Def { id: $id, name: $name, label: $label, kind: $kind, default: $def }),*];
-    };
-}
 
 /// Envelope times run 1 ms to 12 s
 pub const TIME: (f32, f32) = (0.001, 12000.0);
@@ -29,7 +17,7 @@ const CHORDS: Kind =
     Choice(&["Single", "5th", "Min", "Maj", "Min7", "Maj7", "Sus4", "Min9"]);
 const ONOFF: Kind = Choice(&["Retrig", "Legato"]);
 
-table! {
+shared::param_table! {
     WAVE "wave" "Osc Wave" "WAVE" Pct, 0.5;
     WIDTH "width" "Osc Pulse Width" "WIDTH" Pct, 0.0;
     OSC "osc" "Osc Level" "LEVEL" Pct, 0.8;

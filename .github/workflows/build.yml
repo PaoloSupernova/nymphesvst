@@ -29,7 +29,7 @@ jobs:
       - if: runner.os == 'macOS'
         run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
       # add each new instrument's package name here
-      - run: cargo xtask ${{ matrix.bundle }} -p duskmoth -p gulper --release
+      - run: cargo xtask ${{ matrix.bundle }} -p duskmoth -p gulper -p mirepool --release
       - if: runner.os == 'macOS'
         run: cd target/bundled && zip -ry ../../nymphesvst-macOS.zip .
       - if: runner.os == 'Windows'

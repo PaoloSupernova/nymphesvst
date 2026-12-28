@@ -212,3 +212,19 @@ unsafe impl Params for Bank {
         }
     }
 }
+
+/// Declares an instrument's controls: an index constant for each, plus `PARAMS` and `COUNT`.
+/// Rows read: CONSTANT "id" "Host name" "PANEL LABEL" Kind, default;
+#[macro_export]
+macro_rules! param_table {
+    ($($k:ident $id:literal $name:literal $label:literal $kind:expr, $def:expr;)*) => {
+        #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+        #[repr(usize)]
+        enum Index { $($k),*, COUNT }
+        $(pub const $k: usize = Index::$k as usize;)*
+        pub const COUNT: usize = Index::COUNT as usize;
+        pub static PARAMS: [$crate::bank::Def; COUNT] = [$($crate::bank::Def {
+            id: $id, name: $name, label: $label, kind: $kind, default: $def,
+        }),*];
+    };
+}

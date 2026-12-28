@@ -18,8 +18,24 @@ pub struct Theme {
     pub on_accent: Color32,
     /// Fader caps and knob bodies
     pub cap: Color32,
+    /// Line on a knob
+    pub pointer: Color32,
     /// White and black keys
     pub keys: (Color32, Color32),
+}
+
+/// A patch cable in the hand: the output it hangs from and the input it was pulled out of or started at
+#[derive(Clone, Copy)]
+struct Cable {
+    out: Option<usize>,
+    input: Option<usize>,
+}
+
+/// A patch bay input: the parameters holding its source (0 is unplugged) and its amount
+pub struct Jack {
+    pub source: usize,
+    pub amount: usize,
+    pub label: &'static str,
 }
 
 #[derive(Default)]
@@ -30,6 +46,7 @@ pub struct UiState {
     dragging: bool,
     /// Unrounded position of the control being dragged, so whole-number ones move smoothly
     raw: f32,
+    cable: Option<Cable>,
 }
 
 pub struct Panel<'a> {
@@ -184,7 +201,7 @@ impl Panel<'_> {
         self.painter.circle_filled(self.pos(cx, cy), self.s(r), cap);
         let t = angle(v);
         let at = |k: f32| self.pos(cx + r * k * t.cos(), cy + r * k * t.sin());
-        self.painter.line_segment([at(0.35), at(0.88)], Stroke::new(self.s(2.6), self.theme.on_accent));
+        self.painter.line_segment([at(0.35), at(0.88)], Stroke::new(self.s(2.6), self.theme.pointer));
         let c = if hot { self.theme.text } else { self.theme.dim };
         self.text(cx, cy + r + 15.0, Align2::CENTER_CENTER, 10.5, false, c, self.bank.defs[i].label);
     }
@@ -253,6 +270,116 @@ impl Panel<'_> {
                 self.painter.add(Shape::line(line, Stroke::new(self.s(2.2), ink)));
             }
             _ => {}
+        }
+    }
+
+    /// Outputs along the top, inputs with their amount knobs below, and cables to drag between them.
+    /// Outputs are (name, colour, level for its light).
+    pub fn patch_bay(&mut self, area: [f32; 4], outs: &[(&str, Color32, f32)], ins: &[Jack]) {
+        let [x, y, w, h] = area;
+        let across = |i: usize, n: usize| x + w * (i as f32 + 0.5) / n as f32;
+        let out_at = |i: usize| (across(i, outs.len()), y + 26.0);
+        let in_at = |i: usize| (across(i, ins.len()), y + h - 84.0);
+        let plugged = |p: &Self, i: usize| (p.bank.value(ins[i].source) as usize).checked_sub(1);
+
+        for (i, &(name, c, level)) in outs.iter().enumerate() {
+            let (cx, cy) = out_at(i);
+            self.jack(cx, cy, mix(self.theme.dim, c, 0.7));
+            self.text(cx, cy - 20.0, Align2::CENTER_CENTER, 11.0, true, c, name);
+            self.painter.circle_filled(self.pos(cx + 18.0, cy), self.s(3.0), mix(self.theme.well, c, level));
+            let r = self.ui.interact(self.rect(cx - 16.0, cy - 16.0, 32.0, 32.0), Id::new(("out", i)), Sense::drag());
+            if r.drag_started() {
+                self.state.cable = Some(Cable { out: Some(i), input: None });
+            }
+            if r.hovered() {
+                self.ui.ctx().set_cursor_icon(CursorIcon::Grab);
+            }
+        }
+        for (i, jack) in ins.iter().enumerate() {
+            let (cx, cy) = in_at(i);
+            self.jack(cx, cy, self.theme.dim);
+            self.text(cx, cy + 20.0, Align2::CENTER_CENTER, 11.0, true, self.theme.text, jack.label);
+            let c = plugged(self, i).map_or(self.theme.dim, |o| outs[o.min(outs.len() - 1)].1);
+            self.knob(jack.amount, cx, y + h - 34.0, 12.0, c);
+            let r = self.ui.interact(self.rect(cx - 16.0, cy - 16.0, 32.0, 32.0), Id::new(("in", i)), Sense::click_and_drag());
+            if r.drag_started() {
+                self.state.cable = Some(Cable { out: plugged(self, i), input: Some(i) });
+            }
+            if r.double_clicked() {
+                self.bank.set(self.setter, jack.source, 0.0);
+            }
+            if r.hovered() {
+                self.state.touched = Some(jack.source);
+                self.ui.ctx().set_cursor_icon(CursorIcon::Grab);
+            }
+        }
+
+        let held = self.state.cable;
+        for i in 0..ins.len() {
+            // the cable in the hand is drawn separately
+            if held.is_some_and(|c| c.input == Some(i)) {
+                continue;
+            }
+            if let Some(o) = plugged(self, i).filter(|o| *o < outs.len()) {
+                let (a, b) = (out_at(o), in_at(i));
+                self.cable(self.pos(a.0, a.1), self.pos(b.0, b.1), outs[o].1);
+            }
+        }
+        let Some(cable) = held else { return };
+        let Some(tip) = self.ui.input(|i| i.pointer.latest_pos()) else { return };
+        let near = |p: &Self, at: (f32, f32)| p.pos(at.0, at.1).distance(tip) < p.s(26.0);
+        let (from, c) = match (cable.out, cable.input) {
+            (Some(o), _) => (out_at(o.min(outs.len() - 1)), outs[o.min(outs.len() - 1)].1),
+            (None, Some(i)) => (in_at(i), self.theme.text),
+            _ => return,
+        };
+        if self.ui.input(|i| i.pointer.primary_down()) {
+            self.cable(self.pos(from.0, from.1), tip, c);
+            self.ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            return;
+        }
+        self.state.cable = None;
+        let (plug, source) = match cable.out {
+            Some(o) => ((0..ins.len()).find(|&i| near(self, in_at(i))), Some(o)),
+            None => {
+                let o = (0..outs.len()).find(|&o| near(self, out_at(o)));
+                (cable.input.filter(|_| o.is_some()), o)
+            }
+        };
+        if let (Some(old), true) = (cable.input, plug != cable.input && cable.out.is_some()) {
+            self.bank.set(self.setter, ins[old].source, 0.0);
+        }
+        if let (Some(i), Some(o)) = (plug, source) {
+            if plugged(self, i) != Some(o) {
+                self.bank.set(self.setter, ins[i].source, o as f32 + 1.0);
+            }
+            if self.bank.value(ins[i].amount).abs() < 0.001 {
+                self.bank.set(self.setter, ins[i].amount, 0.3); // a new cable should be heard
+            }
+            self.state.touched = Some(ins[i].source);
+        }
+    }
+
+    fn jack(&self, cx: f32, cy: f32, ring: Color32) {
+        self.painter.circle_filled(self.pos(cx, cy), self.s(10.0), ring);
+        self.painter.circle_filled(self.pos(cx, cy), self.s(7.5), self.theme.card);
+        self.painter.circle_filled(self.pos(cx, cy), self.s(5.0), self.theme.well);
+    }
+
+    fn cable(&self, a: Pos2, b: Pos2, c: Color32) {
+        let sag = self.s(26.0) + (b.x - a.x).abs() * 0.10;
+        let curve = |dy: f32| -> Vec<Pos2> {
+            (0..=32).map(|k| {
+                let t = k as f32 / 32.0;
+                let p = a + (b - a) * t;
+                pos2(p.x, p.y + sag * 4.0 * t * (1.0 - t) * 0.8 + dy)
+            }).collect()
+        };
+        self.painter.add(Shape::line(curve(self.s(3.0)), Stroke::new(self.s(5.0), Color32::from_black_alpha(60))));
+        self.painter.add(Shape::line(curve(0.0), Stroke::new(self.s(4.0), c)));
+        for p in [a, b] {
+            self.painter.circle_filled(p, self.s(6.5), c);
+            self.painter.circle_filled(p, self.s(2.5), self.theme.well);
         }
     }
 
