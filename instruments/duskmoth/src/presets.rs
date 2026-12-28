@@ -2,7 +2,7 @@ use crate::params::*;
 use shared::bank::Preset;
 
 macro_rules! preset {
-    ($name:literal $($k:ident $v:expr),*) => { Preset { name: $name, values: &[$(($k, $v)),*] } };
+    ($name:literal $($k:ident $v:expr),*) => { Preset { name: $name, values: &[$(($k, $v)),*], runs: &[] } };
 }
 pub static PRESETS: &[Preset] = &[
     preset!("First Light"),

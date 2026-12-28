@@ -1,20 +1,36 @@
-# Duskmoth and friends
+# Duskmoth and Gulper
 
 Rust synth plugins (VST3 and CLAP) for Ableton Live, FL Studio and other hosts.
 
-![Duskmoth panel](docs/panel.png)
+![Duskmoth panel](docs/duskmoth.png)
 
-**Duskmoth** is a six-voice polysynth inspired by compact one-oscillator analogue polys. Its name,
-panel, code and presets are original. It is not affiliated with or endorsed by any hardware maker,
-and it contains no hardware firmware, samples or artwork.
+Both are inspired by compact analogue hardware. Their names, panels, code and presets are original.
+They are not affiliated with or endorsed by any hardware maker, and contain no hardware firmware,
+samples or artwork.
+
+## Duskmoth
+
+A six-voice polysynth.
 
 Signal path, per voice: morphing oscillator (triangle, saw, pulse) + sub + noise, drive, 6 dB
 high-pass, 24 dB ladder low-pass, amp. Each voice has its own LFO, which reaches audio rate, and two
 envelopes. A global LFO and a stereo reverb are shared.
 
+## Gulper
+
+![Gulper panel](docs/gulper.png)
+
+A deep mono synth. Two oscillators with FM feed a 24 dB ladder low-pass, then four stereo effects:
+grit, motion, echo and reverb. Three modulators each pick a shape, a free or tempo-synced rate and
+one of 13 targets.
+
+The 32-step sequencer follows the host tempo. Set it to On and hold a key: the pattern starts from
+step 1 and transposes to that key. Drag a lane to set the pitch, and click the pad below it to cycle
+through play, accent (dot), slide (ramp) and rest (blank).
+
 ## Install
 
-| | Copy `Duskmoth.vst3` to |
+| | Copy `Duskmoth.vst3` and `Gulper.vst3` to |
 |---|---|
 | Windows | `C:\Program Files\Common Files\VST3` |
 | macOS | `~/Library/Audio/Plug-Ins/VST3` |
@@ -22,22 +38,23 @@ envelopes. A global LFO and a stereo reverb are shared.
 Rescan plugins in the host. The macOS build is not notarised, so clear the quarantine flag once:
 
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Duskmoth.vst3
+    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Gulper.vst3
 
-To update, close the host and replace that one file. Projects keep their settings, because each
+To update, close the host and replace the plugin's file. Projects keep their settings, because each
 parameter is stored under a permanent id.
 
 ## Panel
 
-Drag a fader, hold Shift for fine moves, double-click for the default, or use the mouse wheel. Drag
+Drag a fader or knob, hold Shift for fine moves, double-click for the default, or use the mouse wheel. Drag
 the bottom right corner to resize. Save your own sounds with the host's preset or project save.
 
 ## Build
 
     cargo test
-    cargo xtask bundle -p duskmoth --release
+    cargo xtask bundle -p duskmoth -p gulper --release
 
 Results go to `target/bundled`. GitHub Actions builds Windows and macOS on each push to `main`;
-pushing a tag such as `v0.1.0` publishes a release.
+pushing a tag such as `v0.2.0` publishes a release.
 
 ## Add an instrument
 

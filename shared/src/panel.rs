@@ -6,6 +6,7 @@ use nih_plug_egui::egui::*;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+#[derive(Clone, Copy)]
 pub struct Theme {
     pub bg: Color32,
     pub card: Color32,
@@ -13,6 +14,12 @@ pub struct Theme {
     pub text: Color32,
     pub dim: Color32,
     pub accent: Color32,
+    /// Text drawn on top of an accent fill
+    pub on_accent: Color32,
+    /// Fader caps and knob bodies
+    pub cap: Color32,
+    /// White and black keys
+    pub keys: (Color32, Color32),
 }
 
 #[derive(Default)]
@@ -21,6 +28,8 @@ pub struct UiState {
     preset: Option<usize>,
     touched: Option<usize>,
     dragging: bool,
+    /// Unrounded position of the control being dragged, so whole-number ones move smoothly
+    raw: f32,
 }
 
 pub struct Panel<'a> {
@@ -58,16 +67,8 @@ pub fn show<I: Instrument>(ctx: &Context, setter: &ParamSetter, state: &mut UiSt
             let scale = (area.width() / w).min(area.height() / h);
             let origin = area.center() - vec2(w, h) * scale * 0.5;
             let painter = ui.painter().clone();
-            let theme = Theme {
-                bg: Color32::from_rgb(20, 18, 31),
-                card: Color32::from_rgb(29, 27, 46),
-                well: Color32::from_rgb(13, 12, 21),
-                text: Color32::from_rgb(222, 215, 236),
-                dim: Color32::from_rgb(147, 139, 172),
-                accent: Color32::from_rgb(242, 182, 98),
-            };
             let mut p = Panel {
-                ui, painter, bank, link, theme, setter, state, presets: I::PRESETS, scale, origin,
+                ui, painter, bank, link, theme: I::THEME, setter, state, presets: I::PRESETS, scale, origin,
             };
             p.painter.rect_filled(area, 0.0, p.theme.bg);
             I::draw(&mut p);
@@ -109,19 +110,20 @@ impl Panel<'_> {
         }
     }
 
-    pub fn fader(&mut self, i: usize, cx: f32, y: f32, w: f32, h: f32, accent: Color32) {
-        let hit = self.rect(cx - w * 0.5, y - 4.0, w, h + 26.0);
-        let r = self.ui.interact(hit, Id::new(("fader", i)), Sense::click_and_drag());
-        let now = self.bank.normalized(i);
-        let travel = h - 16.0;
+    /// Drag, wheel and double-click handling shared by every continuous control.
+    /// `travel` is the drag distance for the full range. Returns whether it is under the pointer.
+    fn adjust(&mut self, i: usize, hit: Rect, travel: f32) -> bool {
+        let r = self.ui.interact(hit, Id::new(("adjust", i)), Sense::click_and_drag());
         if r.drag_started() {
+            self.state.raw = self.bank.normalized(i);
             self.bank.begin(self.setter, i);
         }
         if r.dragged() {
             let fine = if self.ui.input(|i| i.modifiers.shift) { 0.15 } else { 1.0 };
             let d = -r.drag_delta().y / self.s(travel) * fine;
             if d != 0.0 {
-                self.bank.set_normalized(self.setter, i, (now + d).clamp(0.0, 1.0));
+                self.state.raw = (self.state.raw + d).clamp(0.0, 1.0);
+                self.bank.set_normalized(self.setter, i, self.state.raw);
             }
         }
         if r.drag_stopped() {
@@ -133,8 +135,12 @@ impl Panel<'_> {
         if r.hovered() && !r.dragged() {
             let wheel = self.ui.input(|i| i.raw_scroll_delta.y);
             if wheel != 0.0 {
+                let step = match self.bank.defs[i].kind {
+                    Kind::Int(min, max) => 1.0 / (max - min) as f32,
+                    _ => 0.02,
+                };
                 self.bank.begin(self.setter, i);
-                let v = (now + wheel.signum() * 0.02).clamp(0.0, 1.0);
+                let v = (self.bank.normalized(i) + wheel.signum() * step).clamp(0.0, 1.0);
                 self.bank.set_normalized(self.setter, i, v);
                 self.bank.end(self.setter, i);
             }
@@ -145,6 +151,118 @@ impl Panel<'_> {
             self.ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
         }
         self.state.dragging = self.ui.input(|i| i.pointer.primary_down());
+        hot
+    }
+
+    /// Where a control's lit range begins: the centre when it runs both ways
+    fn zero(&self, i: usize) -> f32 {
+        match self.bank.defs[i].kind {
+            Kind::BiPct => 0.5,
+            Kind::Int(min, max) if min < 0 => -min as f32 / (max - min) as f32,
+            _ => 0.0,
+        }
+    }
+
+    pub fn knob(&mut self, i: usize, cx: f32, cy: f32, r: f32, accent: Color32) {
+        let hot = self.adjust(i, self.rect(cx - r - 8.0, cy - r - 8.0, 2.0 * r + 16.0, 2.0 * r + 30.0), 150.0);
+        let v = self.bank.normalized(i);
+        let angle = |v: f32| (-225.0 + 270.0 * v).to_radians();
+        let arc = |a: f32, b: f32| -> Vec<Pos2> {
+            let n = ((b - a).abs() * 40.0) as usize + 2;
+            (0..n).map(|k| {
+                let t = angle(a + (b - a) * k as f32 / (n - 1) as f32);
+                self.pos(cx + (r + 5.0) * t.cos(), cy + (r + 5.0) * t.sin())
+            }).collect()
+        };
+        self.painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(self.s(3.0), self.theme.well)));
+        let zero = self.zero(i);
+        if (v - zero).abs() > 0.002 {
+            self.painter.add(Shape::line(arc(zero, v), Stroke::new(self.s(3.0), accent)));
+        }
+        let cap = if hot { mix(self.theme.cap, accent, 0.3) } else { self.theme.cap };
+        self.painter.circle_filled(self.pos(cx, cy + 1.5), self.s(r), Color32::from_black_alpha(45));
+        self.painter.circle_filled(self.pos(cx, cy), self.s(r), cap);
+        let t = angle(v);
+        let at = |k: f32| self.pos(cx + r * k * t.cos(), cy + r * k * t.sin());
+        self.painter.line_segment([at(0.35), at(0.88)], Stroke::new(self.s(2.6), self.theme.on_accent));
+        let c = if hot { self.theme.text } else { self.theme.dim };
+        self.text(cx, cy + r + 15.0, Align2::CENTER_CENTER, 10.5, false, c, self.bank.defs[i].label);
+    }
+
+    /// A titled card with one knob per parameter, starting `inset` in from the left
+    pub fn knobs(&mut self, area: [f32; 4], title: &str, accent: Color32, inset: f32, params: &[usize]) {
+        let [x, y, w, h] = area;
+        self.fill(x, y, w, h, 8.0, self.theme.card);
+        self.text(x + 12.0, y + 16.0, Align2::LEFT_CENTER, 13.0, true, accent, title);
+        let step = (w - 8.0 - inset) / params.len().max(1) as f32;
+        for (n, &i) in params.iter().enumerate() {
+            self.knob(i, x + 4.0 + inset + step * (n as f32 + 0.5), y + h - 48.0, 17.0, accent);
+        }
+    }
+
+    /// Compact choice: click the left end for the previous option, elsewhere for the next
+    pub fn picker(&mut self, i: usize, x: f32, y: f32, w: f32, accent: Color32) {
+        let Kind::Choice(names) = self.bank.defs[i].kind else { return };
+        let n = names.len();
+        let now = self.bank.value(i) as usize;
+        self.fill(x, y, w, 20.0, 4.0, self.theme.well);
+        let back = self.button((i, 0), x, y, 20.0, 20.0, i);
+        let next = self.button((i, 1), x + 20.0, y, w - 20.0, 20.0, i);
+        if back || next {
+            self.bank.set(self.setter, i, ((now + if back { n - 1 } else { 1 }) % n) as f32);
+        }
+        for (cx, dir) in [(x + 10.0, -1.0f32), (x + w - 10.0, 1.0)] {
+            let tri = vec![self.pos(cx + 3.5 * dir, y + 10.0), self.pos(cx - 2.5 * dir, y + 6.0), self.pos(cx - 2.5 * dir, y + 14.0)];
+            self.painter.add(Shape::convex_polygon(tri, accent, Stroke::NONE));
+        }
+        self.text(x + w * 0.5, y + 10.0, Align2::CENTER_CENTER, 11.0, true, self.theme.text, names[now.min(n - 1)]);
+    }
+
+    /// One sequencer column: drag the lane for pitch, click the pad for rest, play, accent, slide.
+    #[allow(clippy::too_many_arguments)]
+    pub fn step(&mut self, note: usize, gate: usize, x: f32, y: f32, w: f32, h: f32, used: bool, now: bool, accent: Color32) {
+        let lane = h - w - 2.0;
+        let hot = self.adjust(note, self.rect(x, y, w, lane), 150.0);
+        let bg = if now { mix(self.theme.well, accent, 0.35) } else { self.theme.well };
+        self.fill(x + 1.0, y, w - 2.0, lane, 3.0, bg);
+        let state = self.bank.value(gate) as usize;
+        let live = if !used { 0.2 } else if state == 0 { 0.35 } else { 1.0 };
+        let c = mix(self.theme.well, accent, live);
+        let (v, zero) = (self.bank.normalized(note), self.zero(note));
+        let at = |v: f32| y + 5.0 + (lane - 10.0) * (1.0 - v);
+        self.fill(x + 1.0, at(zero) - 0.5, w - 2.0, 1.0, 0.0, mix(self.theme.well, self.theme.dim, 0.5));
+        let (a, b) = (at(v.max(zero)), at(v.min(zero)));
+        self.fill(x + w * 0.5 - 2.0, a, 4.0, b - a, 2.0, mix(self.theme.well, c, 0.6));
+        self.fill(x + 4.0, at(v) - 2.5, w - 8.0, 5.0, 2.0, c);
+        if hot {
+            let s = format!("{:+}", self.bank.value(note));
+            self.text(x + w * 0.5, y + if v > 0.6 { lane - 9.0 } else { 9.0 }, Align2::CENTER_CENTER, 11.0, true, self.theme.text, &s);
+        }
+        let py = y + lane + 3.0;
+        if self.button((gate, 0), x, py, w, w, gate) {
+            self.bank.set(self.setter, gate, ((state + 1) % 4) as f32);
+        }
+        let side = w - 4.0;
+        self.fill(x + 2.0, py, side, side, 4.0, if state == 0 { self.theme.well } else { c });
+        let (cx, cy) = (x + w * 0.5, py + side * 0.5);
+        let ink = self.theme.on_accent;
+        match state {
+            2 => { self.painter.circle_filled(self.pos(cx, cy), self.s(side * 0.24), ink); }
+            3 => {
+                let line = vec![self.pos(cx - side * 0.3, cy + side * 0.18), self.pos(cx, cy - side * 0.18), self.pos(cx + side * 0.3, cy - side * 0.18)];
+                self.painter.add(Shape::line(line, Stroke::new(self.s(2.2), ink)));
+            }
+            _ => {}
+        }
+    }
+
+    pub fn value(&self, i: usize) -> f32 {
+        self.bank.value(i)
+    }
+
+    pub fn fader(&mut self, i: usize, cx: f32, y: f32, w: f32, h: f32, accent: Color32) {
+        let travel = h - 16.0;
+        let hot = self.adjust(i, self.rect(cx - w * 0.5, y - 4.0, w, h + 26.0), travel);
 
         let v = self.bank.normalized(i);
         let (top, bottom) = (y + 8.0, y + 8.0 + travel);
@@ -159,12 +277,12 @@ impl Panel<'_> {
         }
         self.fill(cx - 3.0, y + 4.0, 6.0, travel + 8.0, 3.0, self.theme.well);
         // lit part grows from the bottom, or from the centre for bipolar controls
-        let zero = if matches!(self.bank.defs[i].kind, Kind::BiPct) { 0.5 } else { 0.0 };
+        let zero = self.zero(i);
         let (ya, yb) = (bottom - travel * v.max(zero), bottom - travel * v.min(zero));
         self.fill(cx - 1.5, ya, 3.0, yb - ya, 1.5, accent);
         let cy = bottom - travel * v;
         self.fill(cx - 12.0, cy - 6.5, 24.0, 15.0, 3.0, Color32::from_black_alpha(110));
-        let cap = mix(Color32::from_rgb(66, 61, 92), self.theme.text, if hot { 0.2 } else { 0.0 });
+        let cap = mix(self.theme.cap, self.theme.text, if hot { 0.2 } else { 0.0 });
         self.fill(cx - 12.0, cy - 8.0, 24.0, 15.0, 3.0, cap);
         self.fill(cx - 12.0, cy - 8.0, 24.0, 6.0, 3.0, mix(cap, self.theme.text, 0.12));
         self.fill(cx - 9.0, cy - 1.5, 18.0, 2.0, 1.0, accent);
@@ -186,7 +304,7 @@ impl Panel<'_> {
             if on {
                 self.fill(bx + 2.0, y + 2.0, step - 4.0, h - 4.0, 3.0, accent);
             }
-            let c = if on { self.theme.well } else { self.theme.dim };
+            let c = if on { self.theme.on_accent } else { self.theme.dim };
             self.text(bx + step * 0.5, y + h * 0.5, Align2::CENTER_CENTER, 11.0, on, c, name);
         }
     }
@@ -341,7 +459,7 @@ impl Panel<'_> {
             self.link.keys[word as usize].store(bits, Ordering::Relaxed);
         }
         for (key, rect, black) in keys.iter().rev() {
-            let base = if *black { self.theme.well } else { Color32::from_rgb(198, 190, 214) };
+            let base = if *black { self.theme.keys.1 } else { self.theme.keys.0 };
             let c = if pressed == Some(*key) { self.theme.accent } else { base };
             self.painter.rect_filled(*rect, self.s(2.0), c);
         }

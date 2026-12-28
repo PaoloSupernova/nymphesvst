@@ -228,24 +228,25 @@ impl Decimator {
     }
 }
 
+/// Delay line with fractional reads. Tap before writing the current sample.
 #[derive(Clone, Default)]
-struct Line {
+pub struct Line {
     b: Vec<f32>,
     w: usize,
     lp: f32,
     hp: f32,
 }
 impl Line {
-    fn new(n: usize) -> Self {
+    pub fn new(n: usize) -> Self {
         Self { b: vec![0.0; n], ..Default::default() }
     }
     #[inline]
-    fn put(&mut self, x: f32) {
+    pub fn put(&mut self, x: f32) {
         self.b[self.w] = x;
         self.w = if self.w + 1 == self.b.len() { 0 } else { self.w + 1 };
     }
     #[inline]
-    fn tap(&self, d: f32) -> f32 {
+    pub fn tap(&self, d: f32) -> f32 {
         let n = self.b.len();
         let whole = d as usize;
         let f = d - whole as f32;
@@ -326,5 +327,94 @@ impl Reverb {
             l.put(x * 0.35 + o - sum * 0.25);
         }
         (o[0] - o[2] + o[4] - o[6], o[1] - o[3] + o[5] - o[7])
+    }
+}
+
+/// Chorus, flanger and string-machine ensemble around one short delay line
+pub struct Motion {
+    line: Line,
+    sr: f32,
+    ph: f32,
+    slow: f32,
+    fb: f32,
+}
+impl Motion {
+    pub fn new(sr: f32) -> Self {
+        Self { line: Line::new((0.05 * sr) as usize + 8), sr, ph: 0.0, slow: 0.0, fb: 0.0 }
+    }
+    /// Kinds: 0 chorus, 1 flanger, 2 ensemble. `hz` is the sweep rate, `depth` and `mix` 0..1.
+    #[inline]
+    pub fn tick(&mut self, x: f32, kind: usize, hz: f32, depth: f32, mix: f32) -> (f32, f32) {
+        self.ph = wrap(self.ph + (hz / self.sr).min(0.5));
+        self.slow = wrap(self.slow + 0.6 / self.sr);
+        let ms = 0.001 * self.sr;
+        let sine = |p: f32| (2.0 * PI * p).sin();
+        let ph = self.ph;
+        let (l, r) = match kind {
+            0 => (
+                self.line.tap((12.0 + 6.0 * depth * sine(ph)) * ms),
+                self.line.tap((12.0 + 6.0 * depth * sine(ph + 0.25)) * ms),
+            ),
+            1 => {
+                let sweep = |p: f32| 0.4 + 5.0 * depth * (0.5 + 0.5 * sine(p));
+                (self.line.tap(sweep(ph) * ms), self.line.tap(sweep(ph + 0.12) * ms))
+            }
+            _ => {
+                let voice = |k: f32| {
+                    let p = k / 3.0;
+                    (14.0 + 4.0 * depth * sine(self.slow + p) + 0.7 * depth * sine(ph + p)) * ms
+                };
+                let (a, b, c) = (self.line.tap(voice(0.0)), self.line.tap(voice(1.0)), self.line.tap(voice(2.0)));
+                (0.7 * (a + b) - 0.3 * c, 0.7 * (b + c) - 0.3 * a)
+            }
+        };
+        self.fb = if kind == 1 { 0.65 * sat(0.5 * (l + r)) } else { 0.0 };
+        self.line.put(x + self.fb);
+        let dry = 1.0 - 0.45 * mix;
+        (x * dry + l * mix * 0.75, r * mix * 0.75 + x * dry)
+    }
+    pub fn clear(&mut self) {
+        self.line.b.fill(0.0);
+    }
+}
+
+/// Ping-pong echo. Time changes glide like tape, and the loop saturates instead of running away.
+pub struct Echo {
+    l: Line,
+    r: Line,
+    sr: f32,
+    time: f32,
+}
+impl Echo {
+    pub const MAX: f32 = 2.5;
+    pub fn new(sr: f32) -> Self {
+        let n = (Self::MAX * sr) as usize + 8;
+        Self { l: Line::new(n), r: Line::new(n), sr, time: 0.0 }
+    }
+    /// `time` in seconds, `tone` a one-pole coefficient. Returns the wet signal only.
+    #[inline]
+    pub fn tick(&mut self, x: f32, time: f32, feedback: f32, tone: f32) -> (f32, f32) {
+        let time = time.clamp(0.001, Self::MAX);
+        if self.time == 0.0 {
+            self.time = time;
+        }
+        self.time += (time - self.time) * (8.0 / self.sr);
+        let d = self.time * self.sr;
+        let (a, b) = (self.l.tap(d), self.r.tap(d));
+        let low = 500.0 / self.sr; // keeps bass from piling up in the loop
+        for (line, y) in [(&mut self.l, a), (&mut self.r, b)] {
+            line.lp += (y - line.lp) * tone;
+            line.hp += (line.lp - line.hp) * low;
+        }
+        let (fa, fb) = (self.l.lp - self.l.hp, self.r.lp - self.r.hp);
+        self.l.put(sat(x + fb * feedback));
+        self.r.put(sat(fa * feedback.max(0.35)));
+        (a, b)
+    }
+    pub fn clear(&mut self) {
+        for l in [&mut self.l, &mut self.r] {
+            l.b.fill(0.0);
+            (l.lp, l.hp) = (0.0, 0.0);
+        }
     }
 }

@@ -34,6 +34,8 @@ pub struct Preset {
     pub name: &'static str,
     /// (parameter index, plain value); anything left out takes its default
     pub values: &'static [(usize, f32)],
+    /// Values for consecutive parameters from an index on, handy for step patterns
+    pub runs: &'static [(usize, &'static [f32])],
 }
 
 pub enum Slot {
@@ -173,7 +175,8 @@ impl Bank {
 }
 
 pub fn preset_value(defs: &[Def], preset: &Preset, i: usize) -> f32 {
-    preset.values.iter().find(|v| v.0 == i).map_or(defs[i].default, |v| v.1)
+    let run = || preset.runs.iter().find_map(|(at, vals)| vals.get(i.checked_sub(*at)?).copied());
+    preset.values.iter().find(|v| v.0 == i).map(|v| v.1).or_else(run).unwrap_or(defs[i].default)
 }
 
 // SAFETY: the pointers target `slots`, which is boxed, never resized, and lives as long as the

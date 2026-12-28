@@ -1,0 +1,20 @@
+[package]
+name = "gulper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Monophonic virtual analogue synth with a step sequencer and effects"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "gulper-standalone"
+path = "src/standalone.rs"
+required-features = ["standalone"]
+
+[features]
+standalone = ["shared/standalone"]
+
+[dependencies]
+shared = { path = "../../shared" }

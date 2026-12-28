@@ -19,6 +19,7 @@ impl Instrument for Duskmoth {
     const PARAMS: &'static [shared::bank::Def] = &params::PARAMS;
     const PRESETS: &'static [shared::bank::Preset] = presets::PRESETS;
     const PANEL_SIZE: (u32, u32) = (1144, 704);
+    const THEME: shared::panel::Theme = face::THEME;
 
     fn new(sr: f32) -> Self {
         Self(engine::Engine::new(sr))

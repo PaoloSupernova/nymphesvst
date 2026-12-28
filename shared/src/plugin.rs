@@ -1,6 +1,6 @@
 //! Generic plugin wrapper: turns any `Instrument` into a VST3 and CLAP plugin.
 use crate::bank::{Bank, Def, Preset};
-use crate::panel::{self, Panel, UiState};
+use crate::panel::{self, Panel, Theme, UiState};
 use nih_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,6 +16,7 @@ pub trait Instrument: Send + 'static {
     const PARAMS: &'static [Def];
     const PRESETS: &'static [Preset];
     const PANEL_SIZE: (u32, u32);
+    const THEME: Theme;
 
     fn new(sample_rate: f32) -> Self;
     /// Current parameter values, in table order
@@ -27,6 +28,8 @@ pub trait Instrument: Send + 'static {
     fn pressure(&mut self, v: f32);
     /// Controller number, 0..1
     fn control(&mut self, cc: u8, v: f32);
+    /// Host tempo in beats per minute, sent before each block
+    fn tempo(&mut self, _bpm: f32) {}
     fn render(&mut self, left: &mut [f32], right: &mut [f32]);
     /// Per-voice level for the panel's lamps
     fn lamps(&self, out: &mut [f32; 8]);
@@ -143,6 +146,9 @@ impl<I: Instrument> Plugin for Synth<I> {
         ctx: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         self.load_params();
+        if let Some(bpm) = ctx.transport().tempo {
+            self.engine.tempo(bpm as f32);
+        }
         self.panel_keys();
         let n = buffer.samples();
         let [left, right] = buffer.as_slice() else {

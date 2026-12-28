@@ -1,12 +1,24 @@
 //! Panel layout for Duskmoth, in design units (1144 x 704).
 use crate::params::*;
 use shared::egui::*;
-use shared::panel::{mix, Panel};
+use shared::panel::{mix, Panel, Theme};
 
 const AMBER: Color32 = Color32::from_rgb(242, 182, 98);
 const MOSS: Color32 = Color32::from_rgb(111, 199, 178);
 const ROSE: Color32 = Color32::from_rgb(226, 138, 160);
 const IRIS: Color32 = Color32::from_rgb(164, 153, 236);
+
+pub const THEME: Theme = Theme {
+    bg: Color32::from_rgb(20, 18, 31),
+    card: Color32::from_rgb(29, 27, 46),
+    well: Color32::from_rgb(13, 12, 21),
+    text: Color32::from_rgb(222, 215, 236),
+    dim: Color32::from_rgb(147, 139, 172),
+    accent: AMBER,
+    on_accent: Color32::from_rgb(13, 12, 21),
+    cap: Color32::from_rgb(66, 61, 92),
+    keys: (Color32::from_rgb(198, 190, 214), Color32::from_rgb(13, 12, 21)),
+};
 
 pub fn draw(p: &mut Panel) {
     p.text(18.0, 34.0, Align2::LEFT_CENTER, 30.0, true, p.theme.text, "duskmoth");

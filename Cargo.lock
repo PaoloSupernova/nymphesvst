@@ -785,7 +785,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "duskmoth"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "shared",
 ]
@@ -1047,6 +1047,13 @@ dependencies = [
  "log",
  "plain",
  "scroll",
+]
+
+[[package]]
+name = "gulper"
+version = "0.2.0"
+dependencies = [
+ "shared",
 ]
 
 [[package]]
@@ -2293,7 +2300,7 @@ dependencies = [
 
 [[package]]
 name = "shared"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nih_plug",
  "nih_plug_egui",
@@ -3158,7 +3165,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "nih_plug_xtask",
 ]
