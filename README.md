@@ -1,6 +1,6 @@
 # Supernova Synths
 
-Six Rust synth plugins (VST3 and CLAP) for Ableton Live, FL Studio and other hosts, with a launcher
+Seven Rust synth plugins (VST3 and CLAP) for Ableton Live, FL Studio and other hosts, with a launcher
 that installs them and keeps them up to date.
 
 ![The launcher](docs/launcher.png)
@@ -75,6 +75,18 @@ The grid has four layers. On Play, the pads are a keyboard in the chosen scale: 
 to bend or open the sound. On Notes, Lane A and Lane B, each pad is one of 64 steps. Click to cycle
 play, accent (dot), slide (bar) and rest; drag to set the value. The lanes move any two targets per
 step. Set the sequencer to Running and hold a key or chord, or switch on Hold note.
+
+## Toktokkie
+
+![Toktokkie panel](docs/toktokkie.png)
+
+A two-voice drum synth. Tune moves the pitch and the filter together, Timbre opens the filter and
+spreads the second oscillator, and Morph runs from sine through square, twin and FM to metal. Drone
+holds a voice open, so its pattern bends the pitch instead of striking.
+
+Each voice has a pattern of 2 to 16 steps with its own length and clock division, so the two drift
+apart and meet again. Hits are spread evenly; click a step to move the first one there. Patterns lock
+to the host's song position. Keys below middle C play voice 1, the rest play voice 2.
 
 ## Install
 

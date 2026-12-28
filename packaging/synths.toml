@@ -35,3 +35,9 @@ id = "moonjelly"
 name = "Moonjelly"
 kind = "Six-oscillator grid synth"
 about = "Analogue-style and wavetable oscillators, with 64 pads to play and sequence."
+
+[[synth]]
+id = "toktokkie"
+name = "Toktokkie"
+kind = "Two-voice drum synth"
+about = "Drums and drones from two beetles, tapping in patterns of different lengths."

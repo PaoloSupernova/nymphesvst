@@ -8,7 +8,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo build --release --locked --features duskmoth/standalone,gulper/standalone,mirepool/standalone,lugworm/standalone,pipistrelle/standalone,moonjelly/standalone --bins
+      - run: cargo build --release --locked --features duskmoth/standalone,gulper/standalone,mirepool/standalone,lugworm/standalone,pipistrelle/standalone,moonjelly/standalone,toktokkie/standalone --bins
       - shell: pwsh
         run: |
           $mesa = (Invoke-RestMethod 'https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest').assets | Where-Object name -Like '*release-msvc.7z' | Select-Object -First 1
@@ -17,7 +17,7 @@ jobs:
           Copy-Item mesa/x64/*.dll target/release
           mkdir shots
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          foreach ($n in 'duskmoth', 'gulper', 'mirepool', 'lugworm', 'pipistrelle', 'moonjelly') {
+          foreach ($n in 'duskmoth', 'gulper', 'mirepool', 'lugworm', 'pipistrelle', 'moonjelly', 'toktokkie') {
             $p = Start-Process "target/release/$n-standalone.exe" '--backend dummy' -PassThru -NoNewWindow -RedirectStandardError "shots/$n.txt"
             Start-Sleep 8
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

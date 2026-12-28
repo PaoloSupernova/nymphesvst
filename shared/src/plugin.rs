@@ -32,6 +32,8 @@ pub trait Instrument: Send + 'static {
     fn pad(&mut self, _x: f32, _y: f32) {}
     /// Host tempo in beats per minute, sent before each block
     fn tempo(&mut self, _bpm: f32) {}
+    /// Whether the host is playing and its song position in beats, sent before each block
+    fn transport(&mut self, _playing: bool, _beat: f64) {}
     fn render(&mut self, left: &mut [f32], right: &mut [f32]);
     /// Per-voice level for the panel's lamps
     fn lamps(&self, out: &mut [f32; 8]);
@@ -157,6 +159,8 @@ impl<I: Instrument> Plugin for Synth<I> {
         if let Some(bpm) = ctx.transport().tempo {
             self.engine.tempo(bpm as f32);
         }
+        let t = ctx.transport();
+        self.engine.transport(t.playing, t.pos_beats().unwrap_or(0.0));
         self.panel_keys();
         let n = buffer.samples();
         let [left, right] = buffer.as_slice() else {
