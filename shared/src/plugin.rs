@@ -28,6 +28,8 @@ pub trait Instrument: Send + 'static {
     fn pressure(&mut self, v: f32);
     /// Controller number, 0..1
     fn control(&mut self, cc: u8, v: f32);
+    /// Finger movement on the panel's pads, -1..1 each way
+    fn pad(&mut self, _x: f32, _y: f32) {}
     /// Host tempo in beats per minute, sent before each block
     fn tempo(&mut self, _bpm: f32) {}
     fn render(&mut self, left: &mut [f32], right: &mut [f32]);
@@ -42,6 +44,8 @@ pub struct Link {
     pub lamps: [AtomicF32; 8],
     /// Bitset of keys held on the panel's keyboard
     pub keys: [AtomicU64; 2],
+    /// How far a finger has slid across a pad, -1..1 each way
+    pub pad: [AtomicF32; 2],
 }
 
 pub struct Synth<I: Instrument> {
@@ -80,7 +84,9 @@ impl<I: Instrument> Synth<I> {
     }
     fn panel_keys(&mut self) {
         for w in 0..2 {
-            let now = self.link.keys[w].load(Ordering::Relaxed);
+            // closing the panel lets go of whatever it was holding
+            let open = self.params.editor.is_open();
+            let now = if open { self.link.keys[w].load(Ordering::Relaxed) } else { 0 };
             let mut changed = now ^ self.ui_keys[w];
             while changed != 0 {
                 let bit = changed.trailing_zeros();
@@ -94,6 +100,8 @@ impl<I: Instrument> Synth<I> {
             }
             self.ui_keys[w] = now;
         }
+        let [x, y] = [0, 1].map(|i| self.link.pad[i].load(Ordering::Relaxed));
+        self.engine.pad(x, y);
     }
 }
 

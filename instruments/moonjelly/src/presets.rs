@@ -1,0 +1,36 @@
+use crate::params::*;
+use shared::bank::Preset;
+
+// After the values: pattern notes and gates (0 rest, 1 play, 2 accent, 3 slide), then lanes A and B
+macro_rules! preset {
+    ($name:literal $($k:ident $v:expr),* $(; $n:expr, $g:expr $(, $a:expr, $b:expr)?)?) => {
+        Preset {
+            name: $name,
+            values: &[$(($k, $v),)* $((SEQ, 1.0), (SEQLEN, $n.len() as f32))?],
+            runs: &[$((NOTE00, &$n), (GATE00, &$g) $(, (A00, &$a), (B00, &$b))?)?],
+        }
+    };
+}
+pub static PRESETS: &[Preset] = &[
+    preset!("Moon Tide" L1TO 8.0, L1RATE 0.38, L1AMT 0.25, EAATT 0.35, EAREL 0.68, REVMIX 0.35),
+    preset!("Six Lanterns" MODE 2.0, ORDER 1.0, TABLE 4.0, POS 0.5, SHAPE1 0.0, SHAPE2 1.0, SHAPE3 3.0, WIDTH 0.4, WLEVEL1 0.7, WLEVEL2 0.7, WLEVEL3 0.7, SPREAD 0.7, CUTOFF 0.6, EASUS 0.3, EADEC 0.68, EAREL 0.68, REVMIX 0.4, REVDECAY 0.62),
+    preset!("Sting" MODE 0.0, SHAPE2 3.0, TUNE3 -12.0, OCTAVE -1.0, WLEVEL1 0.0, WLEVEL2 0.0, WLEVEL3 0.0, CUTOFF 0.28, RESO 0.55, ENVAMT 0.6, EFSUS 0.0, EFDEC 0.52, DRIVE 0.6, CHORUS 0.0, REVMIX 0.08, LEGATO 1.0),
+    preset!("Drowned Choir" TABLE 2.0, LEVEL1 0.15, LEVEL2 0.15, LEVEL3 0.15, WLEVEL1 0.8, WLEVEL2 0.8, WLEVEL3 0.8, POS 0.4, L1TO 8.0, L1RATE 0.3, L1AMT 0.35, L2TO 1.0, L2RATE 0.78, L2AMT 0.06, EAATT 0.62, EAREL 0.72, EFATT 0.6, CUTOFF 0.6, CHORUS 0.5, REVMIX 0.5, REVDECAY 0.7),
+    preset!("Hard Current" MODE 0.0, SYNC 3.0, TUNE2 7.0, TUNE3 12.0, LEVEL1 0.3, LEVEL2 0.8, E1TO 3.0, E1AMT 0.75, E1ATT 0.0, E1DEC 0.7, WLEVEL1 0.0, WLEVEL2 0.0, WLEVEL3 0.0, CUTOFF 0.75, DRIVE 0.5, GLIDE 0.2, REVMIX 0.15),
+    preset!("Reef Organ" MODE 1.0, TABLE 3.0, LEVEL1 0.2, LEVEL2 0.2, LEVEL3 0.2, SHAPE1 0.0, SHAPE2 0.0, SHAPE3 0.0, WLEVEL1 0.9, WLEVEL2 0.9, WLEVEL3 0.9, POS 0.45, CUTOFF 0.8, ENVAMT 0.0, EASUS 1.0, EAATT 0.0, EAREL 0.3, CHORUS 0.6, REVMIX 0.25),
+    preset!("Rust Bloom" MODE 0.0, FM 0.55, FMTO 4.0, TUNE3 5.0, LEVEL3 0.0, SHAPE1 0.0, SHAPE2 1.0, OCTAVE -1.0, CUTOFF 0.5, RESO 0.5, E1TO 7.0, E1AMT 0.35, E1LOOP 1.0, E1DEC 0.65, DRIVE 0.6, REVMIX 0.25),
+    preset!("Slow Bell" VOLUME 1.0, DRIVE 0.5, MODE 2.0, TABLE 4.0, POS 0.7, LEVEL1 0.4, LEVEL2 0.4, LEVEL3 0.4, SHAPE1 0.0, SHAPE2 0.0, SHAPE3 0.0, WLEVEL1 0.8, WLEVEL2 0.8, WLEVEL3 0.8, EAATT 0.0, EADEC 0.8, EASUS 0.0, EAREL 0.75, E1TO 8.0, E1AMT -0.5, E1ATT 0.7, E1SUS 1.0, CUTOFF 0.75, ENVAMT 0.0, REVMIX 0.45, REVDECAY 0.7),
+    preset!("Tide Clock" MODE 0.0, OCTAVE -1.0, CUTOFF 0.35, RESO 0.5, ENVAMT 0.35, EFSUS 0.0, EFDEC 0.5, EASUS 0.4, LANEA 15.0, LANEB 8.0, TABLE 6.0, POS 0.3, CHORUS 0.15, REVMIX 0.18;
+        [0.0, 0.0, 12.0, 0.0, 7.0, 0.0, 10.0, 12.0, 0.0, 0.0, 15.0, 0.0, 7.0, 5.0, 3.0, -2.0],
+        [2.0, 1.0, 1.0, 0.0, 1.0, 1.0, 3.0, 1.0, 2.0, 0.0, 1.0, 1.0, 3.0, 1.0, 1.0, 1.0],
+        [0.0, -0.1, 0.2, 0.0, 0.3, -0.1, 0.1, 0.4, 0.0, 0.0, 0.5, 0.1, 0.2, -0.2, 0.0, 0.1],
+        [0.0, 0.2, 0.4, 0.0, 0.6, 0.1, 0.3, 0.5, 0.0, 0.0, 0.7, 0.2, 0.0, 0.3, 0.1, 0.5]),
+    preset!("Glass Procession" MODE 1.0, TABLE 4.0, POS 0.3, LEVEL1 0.25, LEVEL2 0.25, LEVEL3 0.25, WLEVEL1 0.8, WLEVEL2 0.8, WLEVEL3 0.8, SEQRATE 1.0, SEQGATE 0.7, EASUS 0.2, EADEC 0.62, EAREL 0.66, REVMIX 0.45, REVDECAY 0.65, LANEA 15.0, LANEB 8.0;
+        [0.0, 12.0, 0.0, 7.0, 5.0, 12.0, 3.0, 7.0], [2.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.0],
+        [0.0, 0.2, 0.0, 0.1, -0.1, 0.3, 0.0, 0.0], [0.0, 0.5, 0.0, 0.2, 0.6, 0.1, 0.4, 0.0]),
+    preset!("Shard Runner" MODE 2.0, ORDER 1.0, TABLE 7.0, POS 0.5, SPREAD 0.8, SHAPE1 2.0, SHAPE2 3.0, SHAPE3 1.0, WLEVEL1 0.7, WLEVEL2 0.7, WLEVEL3 0.7, SEQGATE 0.3, SWING 0.3, CUTOFF 0.5, ENVAMT 0.4, EFSUS 0.0, EFDEC 0.5, REVMIX 0.2;
+        [0.0, 7.0, 3.0, 12.0, 10.0, 7.0, 15.0, 0.0, 5.0, 12.0, 0.0, 3.0], [2.0, 1.0, 1.0, 1.0, 0.0, 1.0, 2.0, 1.0, 1.0, 1.0, 0.0, 1.0]),
+    preset!("Surf" VOLUME 1.0, DRIVE 0.5, MODE 0.0, LEVEL1 0.0, LEVEL2 0.0, LEVEL3 0.0, WLEVEL1 0.1, WLEVEL2 0.1, WLEVEL3 0.1, NOISE 0.8, COLOUR -0.4, FMODE 2.0, RESO 0.4, CUTOFF 0.5, L1TO 15.0, L1RATE 0.28, L1AMT 0.35, L2TO 18.0, L2RATE 0.24, L2AMT 0.4, EAATT 0.65, EAREL 0.75, REVMIX 0.4, REVDECAY 0.7),
+    preset!("Looping Gyre" MODE 1.0, TABLE 5.0, E1TO 8.0, E1AMT 0.8, E1LOOP 1.0, E1ATT 0.68, E1DEC 0.72, E2TO 15.0, E2AMT 0.35, E2LOOP 1.0, E2ATT 0.55, E2DEC 0.6, L1TO 6.0, L1RATE 0.42, L1AMT 0.6, SHAPE1 3.0, SHAPE2 3.0, SHAPE3 3.0, CUTOFF 0.45, EAATT 0.4, EAREL 0.7, CHORUS 0.5, REVMIX 0.4),
+    preset!("Abyssal Sub" MODE 0.0, OCTAVE -2.0, SHAPE1 0.0, SHAPE2 0.0, SHAPE3 1.0, TUNE2 12.0, LEVEL1 0.9, LEVEL2 0.4, LEVEL3 0.4, WLEVEL1 0.0, WLEVEL2 0.0, WLEVEL3 0.15, TABLE 1.0, FMODE 1.0, CUTOFF 0.45, ENVAMT 0.15, DRIVE 0.7, CHORUS 0.0, REVMIX 0.0),
+];

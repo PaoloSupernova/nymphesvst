@@ -129,7 +129,7 @@ impl Panel<'_> {
 
     /// Drag, wheel and double-click handling shared by every continuous control.
     /// `travel` is the drag distance for the full range. Returns whether it is under the pointer.
-    fn adjust(&mut self, i: usize, hit: Rect, travel: f32) -> bool {
+    pub fn adjust(&mut self, i: usize, hit: Rect, travel: f32) -> bool {
         let r = self.ui.interact(hit, Id::new(("adjust", i)), Sense::click_and_drag());
         if r.drag_started() {
             self.state.raw = self.bank.normalized(i);
@@ -399,6 +399,9 @@ impl Panel<'_> {
         }
     }
 
+    pub fn set(&self, i: usize, v: f32) {
+        self.bank.set(self.setter, i, v);
+    }
     pub fn value(&self, i: usize) -> f32 {
         self.bank.value(i)
     }
@@ -491,7 +494,7 @@ impl Panel<'_> {
         self.text(x + 65.0, y + 9.0, Align2::CENTER_CENTER, 12.0, true, self.theme.text, &shown);
     }
 
-    fn button(&mut self, id: impl std::hash::Hash, x: f32, y: f32, w: f32, h: f32, param: usize) -> bool {
+    pub fn button(&mut self, id: impl std::hash::Hash, x: f32, y: f32, w: f32, h: f32, param: usize) -> bool {
         let r = self.ui.interact(self.rect(x, y, w, h), Id::new(("button", id)), Sense::click());
         if r.hovered() {
             self.ui.ctx().set_cursor_icon(CursorIcon::PointingHand);

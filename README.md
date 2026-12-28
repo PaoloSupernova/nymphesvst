@@ -1,6 +1,6 @@
 # Supernova Synths
 
-Five Rust synth plugins (VST3 and CLAP) for Ableton Live, FL Studio and other hosts, with a launcher
+Six Rust synth plugins (VST3 and CLAP) for Ableton Live, FL Studio and other hosts, with a launcher
 that installs them and keeps them up to date.
 
 ![The launcher](docs/launcher.png)
@@ -61,6 +61,20 @@ A two-note synth with three oscillators and a ring modulator for each pair of th
 oscillators A and B; C follows either key, or stays fixed. The 12 dB filter sweeps from low-pass
 through band-pass to high-pass, and both envelopes can loop. The tape echo syncs to the host, and
 Wear makes it duller, coarser and less steady. Twelve by twelve patch bay.
+
+## Moonjelly
+
+![Moonjelly panel](docs/moonjelly.png)
+
+Three analogue-style oscillators with sync and FM, three wavetable oscillators and noise share one
+filter. Mono stacks all six on a note, Trio gives each of three notes a pair, and Six gives each note
+one oscillator. Set the order to Next to rotate through them. There are eight wavetables, five
+envelopes that can loop and five LFOs.
+
+The grid has four layers. On Play, the pads are a keyboard in the chosen scale: slide a pressed pad
+to bend or open the sound. On Notes, Lane A and Lane B, each pad is one of 64 steps. Click to cycle
+play, accent (dot), slide (bar) and rest; drag to set the value. The lanes move any two targets per
+step. Set the sequencer to Running and hold a key or chord, or switch on Hold note.
 
 ## Install
 

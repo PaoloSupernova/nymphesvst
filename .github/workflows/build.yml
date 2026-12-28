@@ -12,7 +12,7 @@ permissions:
 
 env:
   # add each new instrument's package name here
-  SYNTHS: -p duskmoth -p gulper -p mirepool -p lugworm -p pipistrelle
+  SYNTHS: -p duskmoth -p gulper -p mirepool -p lugworm -p pipistrelle -p moonjelly
 
 jobs:
   test:

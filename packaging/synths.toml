@@ -29,3 +29,9 @@ id = "pipistrelle"
 name = "Pipistrelle"
 kind = "Two-note echo synth"
 about = "Three oscillators, three ring modulators and a worn tape echo."
+
+[[synth]]
+id = "moonjelly"
+name = "Moonjelly"
+kind = "Six-oscillator grid synth"
+about = "Analogue-style and wavetable oscillators, with 64 pads to play and sequence."

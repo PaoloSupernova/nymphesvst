@@ -2167,6 +2167,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "moonjelly"
+version = "0.4.0"
+dependencies = [
+ "shared",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
