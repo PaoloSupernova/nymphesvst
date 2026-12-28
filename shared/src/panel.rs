@@ -218,6 +218,22 @@ impl Panel<'_> {
     }
 
     /// Compact choice: click the left end for the previous option, elsewhere for the next
+    /// A row of knob cards sharing the width evenly. Cards are (title, colour, space kept at the left,
+    /// parameters). Returns each card's left edge and width.
+    pub fn knob_row(&mut self, x: f32, y: f32, w: f32, cards: &[(&str, Color32, f32, &[usize])]) -> Vec<(f32, f32)> {
+        const GAP: f32 = 10.0;
+        let knobs: usize = cards.iter().map(|c| c.3.len()).sum();
+        let fixed = cards.iter().map(|c| c.2 + 8.0).sum::<f32>() + GAP * (cards.len() - 1) as f32;
+        let step = (w - fixed) / knobs as f32;
+        let mut at = x;
+        cards.iter().map(|&(title, c, inset, params)| {
+            let w = inset + 8.0 + step * params.len() as f32;
+            self.knobs([at, y, w, 112.0], title, c, inset, params);
+            at += w + GAP;
+            (at - w - GAP, w)
+        }).collect()
+    }
+
     pub fn picker(&mut self, i: usize, x: f32, y: f32, w: f32, accent: Color32) {
         let Kind::Choice(names) = self.bank.defs[i].kind else { return };
         let n = names.len();
@@ -367,7 +383,7 @@ impl Panel<'_> {
     }
 
     fn cable(&self, a: Pos2, b: Pos2, c: Color32) {
-        let sag = self.s(26.0) + (b.x - a.x).abs() * 0.10;
+        let sag = self.s(26.0) + ((b.x - a.x).abs() * 0.10).min(self.s(28.0));
         let curve = |dy: f32| -> Vec<Pos2> {
             (0..=32).map(|k| {
                 let t = k as f32 / 32.0;

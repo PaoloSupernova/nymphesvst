@@ -1,0 +1,31 @@
+# Photographs each synth's panel on a real Windows machine. Run it by hand after changing a panel.
+name: panels
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked --features duskmoth/standalone,gulper/standalone,mirepool/standalone,lugworm/standalone,pipistrelle/standalone --bins
+      - shell: pwsh
+        run: |
+          $mesa = (Invoke-RestMethod 'https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest').assets | Where-Object name -Like '*release-msvc.7z' | Select-Object -First 1
+          Invoke-WebRequest $mesa.browser_download_url -OutFile mesa.7z
+          7z x mesa.7z -omesa -y | Out-Null
+          Copy-Item mesa/x64/*.dll target/release
+          mkdir shots
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          foreach ($n in 'duskmoth', 'gulper', 'mirepool', 'lugworm', 'pipistrelle') {
+            $p = Start-Process "target/release/$n-standalone.exe" '--backend dummy' -PassThru -RedirectStandardError "shots/$n.txt"
+            Start-Sleep 8
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $shot = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $shot.Save("$PWD\shots\$n.png")
+            Write-Host "$n still open: $(-not $p.HasExited)"
+            if (-not $p.HasExited) { $p | Stop-Process -Force }
+          }
+      - uses: actions/upload-artifact@v4
+        with: { name: panels, path: shots }

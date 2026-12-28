@@ -1,6 +1,6 @@
 [package]
 name = "mirepool"
-version.workspace = true
+version = "0.4.0"
 edition.workspace = true
 license.workspace = true
 description = "Duophonic drone and ambient synth with twin filters, a patch bay and reverb"

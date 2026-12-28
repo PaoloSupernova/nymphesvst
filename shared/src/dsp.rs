@@ -444,3 +444,105 @@ impl Svf {
         (low, band, hi)
     }
 }
+
+/// Three-pole zero-delay low-pass, 18 dB per octave. Rings on its own from a feedback of about 8.
+#[derive(Clone, Default)]
+pub struct ThreePole([f32; 3]);
+impl ThreePole {
+    /// `g` comes from `Ladder::gain`
+    #[inline]
+    pub fn tick(&mut self, x: f32, g: f32, k: f32) -> f32 {
+        let s = &mut self.0;
+        let x = x * (1.0 + 0.25 * k); // returns some of the bass that feedback removes
+        let state = (1.0 - g) * (s[2] + g * (s[1] + g * s[0]));
+        let g3 = g * g * g;
+        let y = (g3 * x + state) / (1.0 + k * g3);
+        let mut u = sat((x - k * y) * 0.6) * (1.0 / 0.6);
+        for z in s.iter_mut() {
+            let v = (u - *z) * g;
+            u = v + *z;
+            *z = u + v;
+        }
+        u
+    }
+}
+
+/// Keys held on a mono or two-note synth, in play order, with the sustain pedal
+pub struct Keys {
+    held: Vec<(u8, f32, bool)>,
+    pedal: bool,
+}
+impl Default for Keys {
+    fn default() -> Self {
+        Self { held: Vec::with_capacity(128), pedal: false }
+    }
+}
+impl Keys {
+    /// True for the first key down
+    pub fn press(&mut self, key: u8, vel: f32) -> bool {
+        self.held.retain(|h| h.0 != key);
+        let first = self.held.is_empty();
+        if self.held.len() < 128 {
+            self.held.push((key, vel, true));
+        }
+        first
+    }
+    /// True if a key stopped sounding
+    pub fn lift(&mut self, key: u8) -> bool {
+        let n = self.held.len();
+        if self.pedal {
+            self.held.iter_mut().filter(|h| h.0 == key).for_each(|h| h.2 = false);
+        } else {
+            self.held.retain(|h| h.0 != key);
+        }
+        self.held.len() < n
+    }
+    /// True if a key stopped sounding
+    pub fn pedal(&mut self, down: bool) -> bool {
+        let n = self.held.len();
+        self.pedal = down;
+        if !down {
+            self.held.retain(|h| h.2);
+        }
+        self.held.len() < n
+    }
+    pub fn clear(&mut self) {
+        self.held.clear();
+        self.pedal = false;
+    }
+    pub fn is_empty(&self) -> bool {
+        self.held.is_empty()
+    }
+    /// The newest key and its velocity
+    pub fn last(&self) -> Option<(u8, f32)> {
+        self.held.last().map(|h| (h.0, h.1))
+    }
+    /// The key played before the newest
+    pub fn previous(&self) -> Option<u8> {
+        self.held.len().checked_sub(2).map(|i| self.held[i].0)
+    }
+}
+
+/// A patch bay with `I` inputs, each fed by one of `O` sources. Source 0 is silent.
+pub struct Patch<const I: usize, const O: usize> {
+    pub from: [usize; I],
+    pub amount: [f32; I],
+    /// Latest value of each source
+    pub out: [f32; O],
+}
+impl<const I: usize, const O: usize> Default for Patch<I, O> {
+    fn default() -> Self {
+        Self { from: [0; I], amount: [0.0; I], out: [0.0; O] }
+    }
+}
+impl<const I: usize, const O: usize> Patch<I, O> {
+    pub fn plug(&mut self, input: usize, source: f32, amount: f32) {
+        self.from[input] = (source.round().max(0.0) as usize).min(O - 1);
+        self.amount[input] = amount;
+    }
+    /// What each input receives
+    #[inline]
+    pub fn read(&self) -> [f32; I] {
+        std::array::from_fn(|i| self.out[self.from[i]] * self.amount[i])
+    }
+}

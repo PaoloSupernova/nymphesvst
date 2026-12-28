@@ -1,8 +1,11 @@
-# Duskmoth, Gulper and Mirepool
+# Supernova Synths
 
-Rust synth plugins (VST3 and CLAP) for Ableton Live, FL Studio and other hosts.
+Five Rust synth plugins (VST3 and CLAP) for Ableton Live, FL Studio and other hosts, with a launcher
+that installs them and keeps them up to date.
 
-All three are inspired by compact analogue hardware. Their names, panels, code and presets are original.
+![The launcher](docs/launcher.png)
+
+The synths are inspired by compact analogue hardware. Their names, panels, code and presets are original.
 They are not affiliated with or endorsed by any hardware maker, and contain no hardware firmware,
 samples or artwork.
 
@@ -42,20 +45,48 @@ Drag from an output (top) to an input (bottom) to patch a cable, then set its am
 cable off its input, or double-click the input, to unplug it. One output can feed many inputs.
 Cables are read once per sample, so oscillators, noise and the reverb can modulate too.
 
+## Lugworm
+
+![Lugworm panel](docs/lugworm.png)
+
+A bass synth: one oscillator, square subs one and two octaves down, and an 18 dB three-pole filter
+that whistles at full resonance. Grit clips lopsidedly for even harmonics, with its own tone and
+blend. Latch holds the last note. A ten by ten patch bay does the rest.
+
+## Pipistrelle
+
+![Pipistrelle panel](docs/pipistrelle.png)
+
+A two-note synth with three oscillators and a ring modulator for each pair of them. Two keys split
+oscillators A and B; C follows either key, or stays fixed. The 12 dB filter sweeps from low-pass
+through band-pass to high-pass, and both envelopes can loop. The tape echo syncs to the host, and
+Wear makes it duller, coarser and less steady. Twelve by twelve patch bay.
+
 ## Install
 
-| | Copy the `.vst3` files to |
-|---|---|
-| Windows | `C:\Program Files\Common Files\VST3` |
-| macOS | `~/Library/Audio/Plug-Ins/VST3` |
+Download the launcher from the [latest release](https://github.com/PaoloSupernova/nymphesvst/releases/latest):
 
-Rescan plugins in the host. The macOS build is not notarised, so clear the quarantine flag once:
+- **Windows:** run `Supernova-Synths-Setup.exe`. It isn't signed, so Windows may say it protected
+  your PC: choose More info, then Run anyway.
+- **macOS:** unzip `Supernova-Synths-macOS.zip` and move the app to Applications. It isn't notarised,
+  so allow the first launch under System Settings > Privacy & Security.
 
-    cd ~/Library/Audio/Plug-Ins/VST3
-    xattr -dr com.apple.quarantine Duskmoth.vst3 Gulper.vst3 Mirepool.vst3
+Install the synths you want, then rescan plugins in the host. Updates keep your projects' settings,
+because each parameter is stored under a permanent id.
 
-To update, close the host and replace the plugin's file. Projects keep their settings, because each
-parameter is stored under a permanent id.
+The launcher puts plugins in `C:\Program Files\Common Files\VST3` or `~/Library/Audio/Plug-Ins/VST3`.
+To install by hand, unzip a synth from the release into that folder.
+
+## The launcher
+
+`apps/launcher` is a small native program. On opening, it reads `catalog.json` from the latest GitHub
+release and compares versions. Each download is checked against its SHA-256 in that list, unpacked
+beside the old copy, and swapped in; if the swap fails, the old copy goes back. A plugin that is in
+use is left alone. New synths appear in the list without a launcher update.
+
+On Windows, plugins belong in a folder that needs administrator rights. The launcher starts a second
+copy of itself for that step, so there is one permission prompt per batch, and that copy checks the
+downloads again.
 
 ## Panel
 
@@ -64,20 +95,28 @@ the bottom right corner to resize. Save your own sounds with the host's preset o
 
 ## Build
 
-    cargo test
-    cargo xtask bundle -p duskmoth -p gulper -p mirepool --release
+    cargo test --workspace --features supernova-synths/local-catalog
+    cargo xtask bundle -p lugworm --release
+    cargo run -p supernova-synths
 
-Results go to `target/bundled`. GitHub Actions builds Windows and macOS on each push to `main`;
-pushing a tag such as `v0.3.0` publishes a release.
+Plugins go to `target/bundled`. GitHub Actions builds Windows and macOS on each push to `main`, and
+installs the result on a clean Windows machine.
+
+## Publish an update
+
+1. Raise `version` in the `Cargo.toml` of each synth you changed, or of `apps/launcher`. The launcher
+   offers an update only when that number goes up. A change in `shared/` affects all the synths.
+2. Push to `main`, then push a new tag, such as `v0.4.1`. The release appears when the checks pass.
 
 ## Add an instrument
 
 `shared/` holds the DSP blocks, parameter table, panel widgets and plugin wrapper.
-Copy `instruments/duskmoth` to a new folder, then:
+Copy `instruments/lugworm` to a new folder, then:
 
 1. Rename the package, and give it a new `NAME`, `CLAP_ID` and 16-byte `VST3_ID` in `lib.rs`.
 2. Describe its controls in `params.rs`, its sound in `engine.rs` and its layout in `face.rs`.
-3. Add it to `bundler.toml` and to the bundle step in `.github/workflows/build.yml`.
+3. Add it to `bundler.toml`, to `SYNTHS` in `.github/workflows/build.yml` and to
+   `packaging/synths.toml`, with a picture of its panel in `docs/`.
 
 After release, never change an instrument's ids or its parameters' ids: saved projects refer to them.
 

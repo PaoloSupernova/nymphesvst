@@ -1,0 +1,31 @@
+# The launcher's list, in order. Versions come from each instrument's Cargo.toml.
+
+[[synth]]
+id = "duskmoth"
+name = "Duskmoth"
+kind = "Six-voice polysynth"
+about = "Warm chords and pads, with a ladder filter and a long reverb."
+
+[[synth]]
+id = "gulper"
+name = "Gulper"
+kind = "Mono synth and sequencer"
+about = "Two oscillators, 32 steps with slides and accents, and four effects."
+
+[[synth]]
+id = "mirepool"
+name = "Mirepool"
+kind = "Two-note drone synth"
+about = "Twin filters, a patch bay with cables, and a deep swirling reverb."
+
+[[synth]]
+id = "lugworm"
+name = "Lugworm"
+kind = "Bass synth"
+about = "One oscillator, two subs, a growling three-pole filter and grit."
+
+[[synth]]
+id = "pipistrelle"
+name = "Pipistrelle"
+kind = "Two-note echo synth"
+about = "Three oscillators, three ring modulators and a worn tape echo."

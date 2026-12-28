@@ -6,3 +6,9 @@ name = "Gulper"
 
 [mirepool]
 name = "Mirepool"
+
+[lugworm]
+name = "Lugworm"
+
+[pipistrelle]
+name = "Pipistrelle"

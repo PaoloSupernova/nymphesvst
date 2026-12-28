@@ -9,47 +9,88 @@ on:
 permissions:
   contents: read
 
+env:
+  # add each new instrument's package name here
+  SYNTHS: -p duskmoth -p gulper -p mirepool -p lugworm -p pipistrelle
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libx11-xcb-dev libxcb1-dev libxcb-icccm4-dev libxcb-dri2-0-dev libxcursor-dev libxkbcommon-dev
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --features supernova-synths/local-catalog
 
-  plugin:
-    strategy:
-      matrix:
-        include:
-          - { os: windows-latest, name: Windows, bundle: bundle }
-          - { os: macos-latest, name: macOS, bundle: bundle-universal }
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - if: runner.os == 'macOS'
-        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
-      # add each new instrument's package name here
-      - run: cargo xtask ${{ matrix.bundle }} -p duskmoth -p gulper -p mirepool --release
-      - if: runner.os == 'macOS'
-        run: cd target/bundled && zip -ry ../../nymphesvst-macOS.zip .
-      - if: runner.os == 'Windows'
-        shell: pwsh
-        run: Compress-Archive target/bundled/* nymphesvst-Windows.zip
+      - shell: bash
+        run: cargo xtask bundle $SYNTHS --release
+      - run: cargo build -p supernova-synths --release --locked
+      - shell: bash
+        run: |
+          mkdir out
+          (cd target/bundled && 7z a -tzip ../../out/plugins-Windows.zip . > /dev/null)
+          cp target/release/supernova-synths.exe out/
       - uses: actions/upload-artifact@v4
-        with:
-          name: nymphesvst-${{ matrix.name }}
-          path: nymphesvst-${{ matrix.name }}.zip
+        with: { name: windows, path: out }
+      # after the upload: this build has the test-only catalogue switch on
+      - run: cargo test -p supernova-synths --release --locked --features local-catalog
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: cargo xtask bundle-universal $SYNTHS --release
+      - run: |
+          mkdir out
+          (cd target/bundled && zip -qry ../../out/plugins-macOS.zip .)
+          packaging/macos-app.sh "$PWD/out/Supernova-Synths-macOS.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: out }
+      - run: cargo test -p supernova-synths --release --locked --features local-catalog
+
+  package:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: builds, merge-multiple: true }
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/launcher/Cargo.toml | head -1)
+          (cd packaging && makensis -V2 -DEXE="$PWD/../builds/supernova-synths.exe" -DVERSION="$version" -DOUT="$PWD/../builds/Supernova-Synths-Setup.exe" setup.nsi)
+          python3 packaging/release.py "$GITHUB_REF_NAME" builds release
+      - uses: actions/upload-artifact@v4
+        with: { name: release, path: release }
+
+  # Installs the release files on a clean Windows machine, the way the launcher does
+  check:
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: release, path: release }
+      - run: packaging/check-windows.ps1 release shots
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-shots, path: shots, if-no-files-found: ignore }
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, plugin]
+    needs: [test, package, check]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with:
-          merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" *.zip --repo "$GITHUB_REPOSITORY" --generate-notes
+        with: { name: release, path: release }
+      - run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Supernova Synths $GITHUB_REF_NAME" --notes-file packaging/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
