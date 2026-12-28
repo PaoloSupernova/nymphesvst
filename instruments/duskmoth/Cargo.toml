@@ -1,0 +1,20 @@
+[package]
+name = "duskmoth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Six-voice virtual analogue polysynth"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "duskmoth-standalone"
+path = "src/standalone.rs"
+required-features = ["standalone"]
+
+[features]
+standalone = ["shared/standalone"]
+
+[dependencies]
+shared = { path = "../../shared" }

@@ -1,0 +1,13 @@
+[package]
+name = "shared"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "DSP, parameters, panel widgets and plugin wrapper used by each instrument"
+
+[dependencies]
+nih_plug.workspace = true
+nih_plug_egui.workspace = true
+
+[features]
+standalone = ["nih_plug/standalone"]
